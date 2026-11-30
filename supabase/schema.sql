@@ -3202,3 +3202,20 @@ insert into mandatory_field_settings (field_key, required) values
 --
 -- alter table profiles alter column auto_assign_enabled set default false;
 -- alter table teams alter column auto_assign_enabled set default false;
+
+-- ============================================================
+-- Migration: a manager can resolve any removal request from their own team,
+-- even after the requester's seat is gone. The old policy also required the
+-- manager's team to still hold a seat on the customer, so requests whose seat
+-- had already been removed could never be approved or rejected: the click
+-- updated 0 rows and the request came back as PENDING. Safe to run any time.
+-- ============================================================
+--
+-- drop policy if exists "removal_requests_update" on removal_requests;
+-- create policy "removal_requests_update" on removal_requests for update using (
+--   is_admin()
+--   or (
+--     is_manager()
+--     and removal_requests.requested_by in (select id from profiles where team_id = my_team_id())
+--   )
+-- );

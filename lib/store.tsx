@@ -2322,7 +2322,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .from("removal_requests")
       .update({ status, resolved_by: currentUser.id, resolved_at: now })
       .eq("id", requestId)
-      .then(() => {
+      .select("id")
+      .then(({ data, error }) => {
+        // RLS rejects silently (0 rows, no error) -- without this check the
+        // request looked resolved here and came back as PENDING on reload
+        if (error || !data?.length) {
+          setRemovalRequests((prev) => prev.map((r) => (r.id === requestId ? request : r)));
+          alert(`The removal request could NOT be ${approve ? "approved" : "rejected"}: ${error?.message ?? "you don't have permission to resolve it"}.`);
+          return;
+        }
         // the seat is cleared only after the status update has landed
         if (!approve) return;
         const seat = customers.find((x) => x.id === request.customerId)?.assignments.find((s) => s.userId === request.requestedBy);
