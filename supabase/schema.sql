@@ -22,7 +22,7 @@ create table profiles (
   status text not null default 'ACTIVE' check (status in ('ACTIVE', 'INACTIVE')),
   active_pool_limit int check (active_pool_limit is null or active_pool_limit >= 0),
   inactive_pool_limit int check (inactive_pool_limit is null or inactive_pool_limit >= 0),
-  auto_assign_enabled boolean not null default true
+  auto_assign_enabled boolean not null default false
 );
 
 -- Run this alone against an already-provisioned database:
@@ -3193,3 +3193,12 @@ insert into mandatory_field_settings (field_key, required) values
 -- drop function protect_customer_assignment();
 -- drop function protect_pool_columns();
 -- commit;
+
+-- ============================================================
+-- Migration: new users and new teams start with auto-assign OFF; an admin
+-- switches them On in Admin → Teams. Existing rows keep their current value.
+-- Safe to run any time.
+-- ============================================================
+--
+-- alter table profiles alter column auto_assign_enabled set default false;
+-- alter table teams alter column auto_assign_enabled set default false;
