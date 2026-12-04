@@ -6,7 +6,7 @@ import { Role, User } from "@/lib/types";
 import AdminTabs from "@/components/AdminTabs";
 
 export default function AdminUsersPage() {
-  const { users, teams, currentUser, addUser, updateUser, updateUserRole, updateUserPoolLimit, deleteUser, resetUserPassword } = useStore();
+  const { users, teams, currentUser, addUser, updateUser, updateUserRole, updateUserPoolLimit, setParttimeTeam, deleteUser, resetUserPassword } = useStore();
   const [showAddModal, setShowAddModal] = useState(false);
   const [tempPassword, setTempPassword] = useState<string | null>(null);
   const [formError, setFormError] = useState("");
@@ -432,7 +432,26 @@ export default function AdminUsersPage() {
                 <option value="SALESPERSON">SALESPERSON</option>
               </select>
             </div>
-            <div style={{ color: "#6b7280" }}>{teamName(u.teamId)}</div>
+            <div style={{ color: "#6b7280" }}>
+              {teamName(u.teamId)}
+              {u.role !== "ADMIN" && (
+                <details style={{ fontSize: 12, marginTop: 2 }}>
+                  <summary style={{ cursor: "pointer" }}>
+                    Part-time Sales: {u.parttimeTeamIds.length ? u.parttimeTeamIds.map(teamName).join(", ") : "—"}
+                  </summary>
+                  {teams.filter((t) => t.id !== u.teamId).map((t) => (
+                    <label key={t.id} style={{ display: "flex", gap: 6, padding: "2px 0" }}>
+                      <input
+                        type="checkbox"
+                        checked={u.parttimeTeamIds.includes(t.id)}
+                        onChange={(e) => setParttimeTeam(u.id, t.id, e.target.checked)}
+                      />
+                      {t.name}
+                    </label>
+                  ))}
+                </details>
+              )}
+            </div>
             <div>
               <input
                 key={u.activePoolLimit ?? "unlimited"}

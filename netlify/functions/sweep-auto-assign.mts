@@ -2,6 +2,7 @@ import { createAdminClient } from "../../lib/supabase/admin.ts";
 import { mapActivity, mapCustomer, mapCustomerAssignment, mapProfile, mapStage } from "../../lib/mappers.ts";
 import { computeAutoSecondAssignPlan, type TeamSwitch } from "../../lib/autoSecondAssign.ts";
 import { attachSeats, fetchAllSeatRows } from "../../lib/assignments.ts";
+import { attachParttime } from "../../lib/membership.ts";
 
 export const config = { schedule: "@daily" };
 
@@ -30,7 +31,12 @@ export default async () => {
   const { rows: seatRows, error: seatError } = await fetchAllSeatRows(supabase);
   if (seatError) throw seatError;
 
-  const users = (profileRows ?? []).map(mapProfile);
+  const { data: parttimeRows, error: parttimeError } = await supabase.from("parttime_teams").select("user_id, team_id");
+  if (parttimeError) throw parttimeError;
+  const users = attachParttime(
+    (profileRows ?? []).map(mapProfile),
+    (parttimeRows ?? []).map((r) => ({ userId: r.user_id as string, teamId: r.team_id as string }))
+  );
 
   const teams: TeamSwitch[] = (teamRows ?? []).map((t) => ({
     id: t.id as string,
