@@ -54,7 +54,7 @@ function dealClosure(overrides: Partial<DealClosure> & { id: string; customerId:
 }
 
 function user(overrides: Partial<User> & { id: string; name: string }): User {
-  return { email: "", phone: null, ic: null, role: "SALESPERSON", teamId: null, active: true, activePoolLimit: null, inactivePoolLimit: null, autoAssignEnabled: true, ...overrides };
+  return { email: "", phone: null, ic: null, role: "SALESPERSON", teamId: null, parttimeTeamIds: [], active: true, activePoolLimit: null, inactivePoolLimit: null, autoAssignEnabled: true, ...overrides };
 }
 
 function activity(overrides: Partial<Activity> & { id: string; customerId: string; authorUserId: string; createdAt: string }): Activity {

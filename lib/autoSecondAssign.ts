@@ -1,4 +1,5 @@
 import type { Activity, Customer, Stage, User } from "./types";
+import { inTeam } from "./membership.ts";
 
 export const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 export const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -121,7 +122,7 @@ export function computeAutoSecondAssignPlan(
     if (!isSecondAssignDue({ id: c.id, createdAt: c.createdAt, assignments: teamSeats }, activities, slot1Stage, team.autoAssignResumedAt, now)) continue;
     const excluded = c.assignments.map((s) => s.userId);
     const candidates = users
-      .filter((u) => u.active && u.autoAssignEnabled && (u.role === "SALESPERSON" || u.role === "MANAGER") && u.teamId === teamId && !excluded.includes(u.id))
+      .filter((u) => u.active && u.autoAssignEnabled && (u.role === "SALESPERSON" || u.role === "MANAGER") && inTeam(u, teamId) && !excluded.includes(u.id))
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
     if (candidates.length === 0) continue;
     const currentPointer = pointerByTeam.has(teamId) ? pointerByTeam.get(teamId)! : team.lastAutoAssignedUserId;

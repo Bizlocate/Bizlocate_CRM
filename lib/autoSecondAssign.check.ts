@@ -33,7 +33,7 @@ function activity(overrides: Partial<Activity> & { id: string; customerId: strin
 }
 
 function user(overrides: Partial<User> & { id: string; name: string }): User {
-  return { email: "", phone: null, ic: null, role: "SALESPERSON", teamId: null, active: true, activePoolLimit: null, inactivePoolLimit: null, autoAssignEnabled: true, ...overrides };
+  return { email: "", phone: null, ic: null, role: "SALESPERSON", teamId: null, parttimeTeamIds: [], active: true, activePoolLimit: null, inactivePoolLimit: null, autoAssignEnabled: true, ...overrides };
 }
 
 function stage(overrides: Partial<Stage> & { id: string }): Stage {
@@ -223,6 +223,19 @@ const IDLE_STAGE: Pick<Stage, "excludeFromAutoAssign"> = { excludeFromAutoAssign
   assert.strictEqual(computeAutoSecondAssignPlan([c], [manager], [], [], NOW, teams)[0]?.winnerId, "mgr-1", "manager switched On can win");
   const off = { ...manager, autoAssignEnabled: false };
   assert.strictEqual(computeAutoSecondAssignPlan([c], [off], [], [], NOW, teams).length, 0, "manager switched Off is skipped");
+}
+
+// part-time sales rotate in their extra team
+{
+  const c = customer({ id: "pt-1", assignedToUserId: "owner-pt", createdBy: "x", createdByTeamId: "team-pt", createdAt: isoDaysAgo(10) });
+  const teams = [{ id: "team-pt", lastAutoAssignedUserId: null, autoAssignEnabled: true, autoAssignResumedAt: "1970-01-01T00:00:00Z" }];
+  const pt = user({ id: "pt", name: "Part", role: "MANAGER", teamId: "elsewhere", parttimeTeamIds: ["team-pt"] });
+  const plan = (u: User) => computeAutoSecondAssignPlan([c], [u], [stage({ id: "s", isDefault: true })], [], NOW, teams);
+  assert.strictEqual(plan(pt)[0]?.winnerId, "pt");
+  assert.strictEqual(plan(pt)[0]?.teamId, "team-pt");
+  assert.strictEqual(plan({ ...pt, autoAssignEnabled: false }).length, 0);
+  assert.strictEqual(plan({ ...pt, activePoolLimit: 0 }).length, 0);
+  assert.strictEqual(plan({ ...pt, id: "owner-pt" }).length, 0); // already holds a seat
 }
 
 console.log("autoSecondAssign.check.ts: all assertions passed");

@@ -8,10 +8,16 @@ export interface User {
   ic: string | null;
   role: Role;
   teamId: string | null;
+  parttimeTeamIds: string[];
   active: boolean;
   activePoolLimit: number | null;
   inactivePoolLimit: number | null;
   autoAssignEnabled: boolean;
+}
+
+export interface ParttimeTeam {
+  userId: string;
+  teamId: string;
 }
 
 export type PoolStatus = "ACTIVE" | "INACTIVE";
