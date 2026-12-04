@@ -407,8 +407,8 @@ export default function AdminUsersPage() {
       </div>
 
       <div className="card">
-        <div style={{ display: "grid", gridTemplateColumns: "1.3fr 1.7fr 1fr 0.9fr 1fr 0.8fr 0.8fr 0.9fr 1fr", padding: "12px 20px", background: "#f7f7f8", borderBottom: "1px solid #e2e4e9", fontSize: 12, fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".03em" }}>
-          <div>Name</div><div>Email</div><div>Phone</div><div>Role</div><div>Team</div><div>Active limit</div><div>Potential limit</div><div>Status</div><div>Actions</div>
+        <div style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1fr 1.1fr 1fr 1.2fr 0.7fr 0.7fr 0.8fr 0.9fr", padding: "12px 20px", background: "#f7f7f8", borderBottom: "1px solid #e2e4e9", fontSize: 12, fontWeight: 600, color: "#6b7280", textTransform: "uppercase", letterSpacing: ".03em" }}>
+          <div>Name</div><div>Email</div><div>Phone</div><div>Role</div><div>Team</div><div>Part-time Sales</div><div>Active limit</div><div>Potential limit</div><div>Status</div><div>Actions</div>
         </div>
         {filteredUsers.length === 0 && (
           <div style={{ padding: 20, fontSize: 13.5, color: "#9aa0ab" }}>
@@ -416,7 +416,7 @@ export default function AdminUsersPage() {
           </div>
         )}
         {filteredUsers.map((u) => (
-          <div key={u.id} style={{ display: "grid", gridTemplateColumns: "1.3fr 1.7fr 1fr 0.9fr 1fr 0.8fr 0.8fr 0.9fr 1fr", padding: "14px 20px", borderBottom: "1px solid #eef0f2", alignItems: "center", fontSize: 13.5 }}>
+          <div key={u.id} style={{ display: "grid", gridTemplateColumns: "1.2fr 1.6fr 1fr 1.1fr 1fr 1.2fr 0.7fr 0.7fr 0.8fr 0.9fr", padding: "14px 20px", borderBottom: "1px solid #eef0f2", alignItems: "center", fontSize: 13.5 }}>
             <div style={{ fontWeight: 500 }}>{u.name}</div>
             <div style={{ color: "#6b7280" }}>{u.email}</div>
             <div style={{ color: "#6b7280" }}>{u.phone ?? "—"}</div>
@@ -434,10 +434,11 @@ export default function AdminUsersPage() {
             </div>
             <div style={{ color: "#6b7280" }}>
               {teamName(u.teamId)}
-              {u.role !== "ADMIN" && (
+            </div>
+            <div>
+              {u.role === "ADMIN" ? <span style={{ color: "#9aa0ab" }}>—</span> : (
                 <details className="pt">
                   <summary>
-                    <span className="pt-title">Part-time Sales</span>
                     {u.parttimeTeamIds.length
                       ? u.parttimeTeamIds.map((id) => <span key={id} className="pt-chip">{teamName(id)}</span>)
                       : <span className="pt-add">+ Add team</span>}
