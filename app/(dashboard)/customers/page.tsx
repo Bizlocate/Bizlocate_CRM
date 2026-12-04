@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { inTeam, seatTeamFor } from "@/lib/membership";
 import type { Customer } from "@/lib/types";
 import CustomerListView from "@/components/CustomerListView";
 
@@ -135,7 +136,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
       u.role !== "ADMIN"
       && !!u.teamId
       && !excluding.includes(u.id)
-      && (currentUser?.role === "ADMIN" || u.teamId === currentUser?.teamId)
+      && (currentUser?.role === "ADMIN" || inTeam(u, currentUser?.teamId))
     );
   }
 
@@ -144,7 +145,7 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
     return activeUsers.filter((u) =>
       u.role !== "ADMIN"
       && !!u.teamId
-      && (currentUser?.role === "ADMIN" || u.teamId === currentUser?.teamId)
+      && (currentUser?.role === "ADMIN" || inTeam(u, currentUser?.teamId))
       && !c.assignments.some((s) => s.userId === u.id)
     );
   }
@@ -153,15 +154,16 @@ function NewCustomerForm({ onClose }: { onClose: () => void }) {
     if (assigning) return;
     const userId = dupeAssignee[c.id];
     const user = users.find((u) => u.id === userId);
-    if (!user?.teamId) return;
-    const taken = new Set(c.assignments.filter((s) => s.teamId === user.teamId).map((s) => s.slot));
+    if (!user?.teamId || !currentUser) return;
+    const seatTeamId = seatTeamFor(user, currentUser, c.createdByTeamId)!;
+    const taken = new Set(c.assignments.filter((s) => s.teamId === seatTeamId).map((s) => s.slot));
     const slot = ([1, 2, 3] as const).find((n) => !taken.has(n));
     if (!slot) {
-      alert(`${user.name}'s team already has all 3 seats on this customer.`);
+      alert(`${teams.find((t) => t.id === seatTeamId)?.name ?? "That team"} already has all 3 seats on this customer.`);
       return;
     }
     setAssigning(true);
-    const result = reassignCustomer(c.id, user.teamId, slot, userId);
+    const result = reassignCustomer(c.id, seatTeamId, slot, userId);
     if (!result.ok) {
       setAssigning(false);
       alert(result.error ?? "Could not assign this customer.");
