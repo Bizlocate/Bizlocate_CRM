@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { inTeam } from "@/lib/membership";
 import { ACTIVE_WARN_DAYS, POTENTIAL_WARN_DAYS, SlotAge, warnZoneSlotsFor } from "@/lib/inactiveListings";
 
 /**
@@ -56,7 +57,7 @@ export default function InactiveListingsBrowser() {
   // by the Team filter (admins never hold seats, so they are left out).
   const memberOptions = useMemo(() => {
     if (!currentUser) return [];
-    const pool = currentUser.role === "MANAGER" ? users.filter((u) => u.teamId === currentUser.teamId) : users;
+    const pool = currentUser.role === "MANAGER" ? users.filter((u) => inTeam(u, currentUser.teamId)) : users;
     return pool.filter((u) => u.role !== "ADMIN" && (!filterTeamId || u.teamId === filterTeamId));
   }, [users, currentUser, filterTeamId]);
 

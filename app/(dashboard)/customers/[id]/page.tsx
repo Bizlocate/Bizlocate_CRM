@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
+import { inTeam } from "@/lib/membership";
 import { hasOpenBlastItem } from "@/lib/blasting";
 import { ACTIVITY_STYLES, Activity, ActivityType, PROFILE_FIELD_LABELS, STAGE_STYLES } from "@/lib/types";
 import { buildAssignmentMessage, buildWhatsAppLink } from "@/lib/whatsapp";
@@ -594,7 +595,7 @@ export default function CustomerDetailPage() {
             )}
             {seatTeamId && rowDefs.map(({ slot, value, setValue, current }) => {
               const options = users.filter(
-                (u) => u.active && u.role !== "ADMIN" && u.teamId === seatTeamId && (u.id === current || !heldByAnyone.includes(u.id))
+                (u) => u.active && u.role !== "ADMIN" && inTeam(u, seatTeamId) && (u.id === current || !heldByAnyone.includes(u.id))
               );
               const currentUserObj = current ? users.find((u) => u.id === current) : undefined;
               return (
@@ -614,14 +615,14 @@ export default function CustomerDetailPage() {
                   {value !== null && value !== (current ?? "") && (
                     <button
                       className="btn btn-primary"
-                      onClick={() => {
+                      onClick={async () => {
                         const isRemoval = value === "" && !!current;
                         const removedName = currentUserObj?.name ?? "this assignee";
                         if (isRemoval && !window.confirm(`Remove ${removedName} from Assigned ${slot}? This permanently deletes their activity log for this customer — it can't be undone. (A "Removed" entry stays in Change History.)`)) return;
                         // log + delete before clearing: the RLS checks need the seat to still exist
                         if (isRemoval) {
                           logAssignmentRemoval(customer.id, slot, removedName);
-                          deleteAssigneeActivities(customer.id, current!);
+                          await deleteAssigneeActivities(customer.id, current!);
                         }
                         const result = reassignCustomer(customer.id, seatTeamId, slot, value || null);
                         if (!result.ok) {

@@ -111,12 +111,17 @@ export function isWarnZone(age: SlotAge): boolean {
 export function scopeSlotAgesToViewer(
   ages: SlotAge[],
   users: Pick<User, "id" | "teamId">[],
-  viewer: Pick<User, "id" | "role" | "teamId">
+  viewer: Pick<User, "id" | "role" | "teamId">,
+  customers: Pick<Customer, "id" | "assignments">[] = []
 ): SlotAge[] {
   if (viewer.role === "ADMIN") return ages;
   if (viewer.role === "MANAGER") {
     const teamUserIds = new Set(users.filter((u) => u.teamId === viewer.teamId).map((u) => u.id));
-    return ages.filter((a) => teamUserIds.has(a.userId));
+    // plus part-time sales: anyone holding a seat under the manager's team
+    const teamSeats = new Set(
+      customers.flatMap((c) => c.assignments.filter((s) => s.teamId === viewer.teamId).map((s) => `${c.id}|${s.userId}`))
+    );
+    return ages.filter((a) => teamUserIds.has(a.userId) || teamSeats.has(`${a.customerId}|${a.userId}`));
   }
   return ages.filter((a) => a.userId === viewer.id);
 }
@@ -145,5 +150,5 @@ export function warnZoneSlotsFor(
     removalRequests.filter((r) => r.status === "PENDING").map((r) => `${r.customerId}|${r.requestedBy}`)
   );
   const ages = computeSlotAges(customers, activities, assignmentEvents, tasks, now).filter(isWarnZone);
-  return scopeSlotAgesToViewer(ages, users, viewer).filter((a) => !pending.has(`${a.customerId}|${a.userId}`));
+  return scopeSlotAgesToViewer(ages, users, viewer, customers).filter((a) => !pending.has(`${a.customerId}|${a.userId}`));
 }

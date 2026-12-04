@@ -37,7 +37,14 @@ export default function MainNav() {
   // list shows when filtered to the "New" stage.
   const teamNewStageCount = useMemo(() => {
     if (!currentUser || currentUser.role !== "MANAGER" || !currentUser.teamId) return 0;
-    return countDefaultStageFor(new Set(users.filter((u) => u.teamId === currentUser.teamId).map((u) => u.id)));
+    const mine = new Set(users.filter((u) => u.teamId === currentUser.teamId).map((u) => u.id));
+    const defaultStage = stages.find((s) => s.isDefault);
+    if (!defaultStage) return 0;
+    // team members' seats, plus seats part-time sales hold under this team
+    return customers.filter((c) =>
+      c.assignments.some((s) => (mine.has(s.userId) || s.teamId === currentUser.teamId) && s.stageId === defaultStage.id) &&
+      !removalRequests.some((r) => r.customerId === c.id && r.requestedBy === currentUser.id && r.status === "PENDING")
+    ).length;
   }, [customers, users, currentUser, stages, removalRequests]);
 
   // tasks is already RLS-scoped to "mine" (private per creator), so this is

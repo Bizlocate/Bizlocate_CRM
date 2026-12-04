@@ -157,6 +157,14 @@ function daysAgo(n: number): string {
 
 // --- scopeSlotAgesToViewer ---
 {
+  const ptAges = [{ customerId: "k", slot: 1 as const, userId: "pt", pool: "ACTIVE" as const, daysStale: 9, hasPendingTask: false }];
+  const ptUsers = [{ id: "pt", teamId: "team-9" }];
+  const seats = [{ id: "k", assignments: [{ id: "a", customerId: "k", teamId: "team-1", slot: 1 as const, userId: "pt", pool: "ACTIVE" as const, poolSince: null, stageId: null }] }];
+  const viewer = { id: "mgr-1", role: "MANAGER" as const, teamId: "team-1" };
+  assert.strictEqual(scopeSlotAgesToViewer(ptAges, ptUsers, viewer, seats).length, 1);
+  assert.strictEqual(scopeSlotAgesToViewer(ptAges, ptUsers, { ...viewer, teamId: "team-2" }, seats).length, 0);
+}
+{
   const ages = [
     { customerId: "c1", slot: 1 as const, userId: "sales-a", pool: "ACTIVE" as const, daysStale: 26, hasPendingTask: false },
     { customerId: "c2", slot: 1 as const, userId: "sales-b", pool: "ACTIVE" as const, daysStale: 26, hasPendingTask: false },

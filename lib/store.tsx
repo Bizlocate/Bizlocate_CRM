@@ -8,6 +8,7 @@ import { parseBusinessTagCsv } from "./parseBusinessTagCsv";
 import { computeSlotAges, isStalePastPull } from "./inactiveListings";
 import { computeBlastSweep, sampleForApproval, splitIntoBatches } from "./blasting";
 import { attachSeats, fetchAllSeatRows } from "./assignments";
+import { attachParttime, seatTeamFor } from "./membership";
 import { formatTimestamp, mapActivity, mapArea, mapCustomer, mapCustomerAssignment, mapProfile, mapStage } from "./mappers";
 import {
   Activity,
@@ -24,7 +25,7 @@ import {
   BusinessTagIndustry,
   BusinessTagType,
   Customer,
-  CustomerAssignment,
+  CustomerAssignment, ParttimeTeam,
   CustomerChangeLogEntry,
   CustomerDeleteRequest,
   CustomerDeleteRequestStatus,
@@ -56,6 +57,10 @@ import {
 
 function mapTeam(row: { id: string; name: string; manager_id: string | null; auto_assign_enabled?: boolean; auto_assign_resumed_at?: string }): Team {
   return { id: row.id, name: row.name, managerId: row.manager_id, autoAssignEnabled: row.auto_assign_enabled ?? false, autoAssignResumedAt: row.auto_assign_resumed_at ?? "1970-01-01T00:00:00Z" };
+}
+
+function mapParttimeTeam(row: { user_id: string; team_id: string }): ParttimeTeam {
+  return { userId: row.user_id, teamId: row.team_id };
 }
 
 function mapSubArea(row: { id: string; area_id: string; name: string }): SubArea {
@@ -451,6 +456,7 @@ interface Store {
   updateUser: (id: string, input: { name: string; email: string; phone: string; ic: string | null; role: User["role"]; teamId: string | null; activePoolLimit: number | null; inactivePoolLimit: number | null; active: boolean }) => Promise<{ ok?: boolean; error?: string }>;
   updateUserRole: (id: string, role: Role) => void;
   updateUserTeam: (id: string, teamId: string | null) => void;
+  setParttimeTeam: (userId: string, teamId: string, on: boolean) => void;
   updateUserPoolLimit: (id: string, pool: PoolStatus, limit: number | null) => void;
   updateUserAutoAssign: (id: string, enabled: boolean) => void;
   deleteUser: (id: string) => Promise<{ ok: boolean; error?: string }>;
@@ -525,7 +531,7 @@ interface Store {
   addCustomer: (input: { name: string; email: string; phone: string; assignedToUserId?: string | null; assignedToUserId2?: string | null; assignedToUserId3?: string | null } & Partial<CustomerProfileInput>) => Promise<{ ok: boolean; error?: string; customerId?: string }>;
   reassignCustomer: (customerId: string, teamId: string, slot: 1 | 2 | 3, userId: string | null) => { ok: boolean; error?: string };
   logAssignmentRemoval: (customerId: string, slot: 1 | 2 | 3, removedUserName: string, note?: string) => void;
-  deleteAssigneeActivities: (customerId: string, userId: string) => void;
+  deleteAssigneeActivities: (customerId: string, userId: string) => Promise<void>;
   togglePool: (customerId: string, userId: string, pool: PoolStatus) => { ok: boolean; error?: string };
   deleteCustomer: (customerId: string) => void;
   updateCustomerProfile: (customerId: string, patch: Partial<Omit<CustomerProfileInput, "remark">>) => void;
@@ -555,7 +561,9 @@ interface Store {
 const StoreContext = createContext<Store | null>(null);
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [users, setUsers] = useState<User[]>([]);
+  const [rawUsers, setUsers] = useState<User[]>([]);
+  const [parttimeTeams, setParttimeTeams] = useState<ParttimeTeam[]>([]);
+  const users = useMemo(() => attachParttime(rawUsers, parttimeTeams), [rawUsers, parttimeTeams]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [areas, setAreas] = useState<Area[]>([]);
   const [subAreas, setSubAreas] = useState<SubArea[]>([]);
@@ -624,6 +632,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const mapped = (data ?? []).map(mapTeam);
     setTeams(mapped);
     return mapped;
+  }
+
+  async function loadParttimeTeams() {
+    const { data } = await createClient().from("parttime_teams").select("*");
+    setParttimeTeams((data ?? []).map(mapParttimeTeam));
   }
 
   async function loadAreas(): Promise<Area[]> {
@@ -956,6 +969,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const loadedActivities = await loadActivities(loadedUsers);
         await loadChangeLog();
         const loadedAssignments = await loadCustomerAssignments();
+        await loadParttimeTeams();
         await loadDealClosures();
         await loadSalesTargets();
         const loadedAssignmentEvents = await loadAssignmentEvents();
@@ -984,6 +998,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const supabase = createClient();
     const entries: RealtimeTableEntry[] = [
       { table: "profiles", setState: (fn) => setUsers(fn), mapRow: mapProfile, keyOf: (x) => x.id },
+      { table: "parttime_teams", setState: (fn) => setParttimeTeams(fn), mapRow: mapParttimeTeam, keyOf: (x) => `${x.userId}|${x.teamId}` },
       { table: "teams", setState: (fn) => setTeams(fn), mapRow: mapTeam, keyOf: (x) => x.id },
       { table: "areas", setState: (fn) => setAreas(fn), mapRow: mapArea, keyOf: (x) => x.id },
       { table: "sub_areas", setState: (fn) => setSubAreas(fn), mapRow: mapSubArea, keyOf: (x) => x.id },
@@ -1092,6 +1107,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const loadedActivities = await loadActivities(loadedUsers);
     await loadChangeLog();
     const loadedAssignments = await loadCustomerAssignments();
+    await loadParttimeTeams();
     await loadDealClosures();
     await loadSalesTargets();
     const loadedAssignmentEvents = await loadAssignmentEvents();
@@ -1190,6 +1206,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       .then(({ error }) => {
         if (error) setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, teamId: prevTeamId } : u)));
       });
+  }
+
+  function setParttimeTeam(userId: string, teamId: string, on: boolean) {
+    const row = { userId, teamId };
+    const same = (r: ParttimeTeam) => r.userId === userId && r.teamId === teamId;
+    const add = () => setParttimeTeams((prev) => [...prev.filter((r) => !same(r)), row]);
+    const remove = () => setParttimeTeams((prev) => prev.filter((r) => !same(r)));
+    (on ? add : remove)();
+    const table = createClient().from("parttime_teams");
+    const write = on
+      ? table.insert({ user_id: userId, team_id: teamId })
+      : table.delete().eq("user_id", userId).eq("team_id", teamId);
+    write.then(({ error }) => {
+      if (!error) return;
+      (on ? remove : add)();
+      alert(`Could not save Part-time Sales: ${error.message}`);
+    });
   }
 
   function updateUserPoolLimit(id: string, pool: PoolStatus, limit: number | null) {
@@ -1843,7 +1876,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Seat number = the form field (1-3) when free in that person's team, else that team's next free number.
     const usedByTeam = new Map<string, Set<number>>();
     const seatRows = assignees.map((a) => {
-      const teamId = users.find((u) => u.id === a.userId)!.teamId!;
+      const assignee = users.find((u) => u.id === a.userId)!;
+      const teamId = currentUser ? seatTeamFor(assignee, currentUser, currentUser.teamId)! : assignee.teamId!;
       const used = usedByTeam.get(teamId) ?? new Set<number>();
       const slot = (!used.has(a.field) ? a.field : ([1, 2, 3] as const).find((n) => !used.has(n))!) as 1 | 2 | 3;
       used.add(slot);
@@ -2106,12 +2140,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // Permanently deletes a removed assignee's whole activity log for this
   // customer (admin, or a manager of the author's team, per the
-  // activities_delete policy -- it no longer depends on a seat). Still called
-  // before the seat is cleared.
-  function deleteAssigneeActivities(customerId: string, userId: string) {
-    const supabase = createClient();
-    supabase.from("activities").delete().eq("customer_id", customerId).eq("user_id", userId).then(() => {});
+  // activities_delete policies). A second team's manager is only allowed while
+  // the author still holds that seat, so await this before clearing the seat.
+  async function deleteAssigneeActivities(customerId: string, userId: string) {
     setActivities((prev) => prev.filter((a) => !(a.customerId === customerId && a.authorUserId === userId)));
+    await createClient().from("activities").delete().eq("customer_id", customerId).eq("user_id", userId);
   }
 
   function updateCustomerProfile(customerId: string, patch: Partial<Omit<CustomerProfileInput, "remark">>) {
@@ -2340,8 +2373,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const reasonName = removalReasons.find((r) => r.id === request.reasonId)?.name;
           const logNote = [reasonName, request.note].filter(Boolean).join(": ");
           logAssignmentRemoval(request.customerId, seat.slot, removedUser?.name ?? "Unknown", logNote || undefined);
-          deleteAssigneeActivities(request.customerId, request.requestedBy);
-          reassignCustomer(request.customerId, seat.teamId, seat.slot, null);
+          deleteAssigneeActivities(request.customerId, request.requestedBy).then(() =>
+            reassignCustomer(request.customerId, seat.teamId, seat.slot, null)
+          );
         }
       });
   }
@@ -2662,6 +2696,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateUser,
     updateUserRole,
     updateUserTeam,
+    setParttimeTeam,
     updateUserPoolLimit,
     updateUserAutoAssign,
     deleteUser,

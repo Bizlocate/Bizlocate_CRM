@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useStore } from "@/lib/store";
+import { inTeam } from "@/lib/membership";
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString("en-MY", { dateStyle: "medium", timeStyle: "short" });
@@ -40,7 +41,7 @@ export default function RemovalApprovalsBrowser() {
 
   // A manager picks among their own team; an admin among everyone, narrowed
   // by the Team filter (admins never hold seats, so they are left out).
-  const memberPool = currentUser?.role === "MANAGER" ? users.filter((u) => u.teamId === currentUser.teamId) : users;
+  const memberPool = currentUser?.role === "MANAGER" ? users.filter((u) => inTeam(u, currentUser.teamId)) : users;
   const memberOptions = memberPool.filter((u) => u.role !== "ADMIN" && (!filterTeamId || u.teamId === filterTeamId));
   // Switching team can drop the previously-picked member out of the list:
   // fall back to "All members" instead of silently filtering by a hidden id.
