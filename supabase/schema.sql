@@ -3219,3 +3219,134 @@ insert into mandatory_field_settings (field_key, required) values
 --     and removal_requests.requested_by in (select id from profiles where team_id = my_team_id())
 --   )
 -- );
+
+-- ============================================================
+-- Migration: multi-team part-time sales. A person keeps their home team and
+-- role, and may also hold seats for the teams listed in parttime_teams.
+-- Run BEFORE deploying the matching app version. Check the live policies and
+-- trigger functions first (plan: docs/superpowers/plans/2026-12-04-multi-team-parttime-sales.md Task 2).
+-- ============================================================
+--
+-- begin;
+--
+-- create table parttime_teams (
+--   user_id uuid not null references profiles (id) on delete cascade,
+--   team_id uuid not null references teams (id) on delete cascade,
+--   primary key (user_id, team_id)
+-- );
+-- alter table parttime_teams enable row level security;
+-- create policy "parttime_teams_select" on parttime_teams for select using (auth.uid() is not null);
+-- create policy "parttime_teams_insert_admin" on parttime_teams for insert with check (is_admin());
+-- create policy "parttime_teams_delete_admin" on parttime_teams for delete using (is_admin());
+-- alter publication supabase_realtime add table parttime_teams;
+--
+-- -- cannot remove a part-time team while a seat is held under it
+-- create or replace function trg_parttime_guard() returns trigger as $$
+-- begin
+--   -- a cascade from deleting the person or the team, or the team became their home: allow
+--   if not exists (select 1 from profiles where id = old.user_id and team_id is distinct from old.team_id)
+--      or not exists (select 1 from teams where id = old.team_id) then
+--     return old;
+--   end if;
+--   if exists (select 1 from customer_assignments where user_id = old.user_id and team_id = old.team_id) then
+--     raise exception 'this person still holds customers in that team; reassign them first';
+--   end if;
+--   return old;
+-- end;
+-- $$ language plpgsql security definer set search_path = public;
+-- create trigger parttime_teams_guard before delete on parttime_teams
+--   for each row execute function trg_parttime_guard();
+--
+-- -- a seat's occupant may belong to the seat's team as home or part-time
+-- create or replace function protect_seat_row() returns trigger as $$
+-- begin
+--   if pg_trigger_depth() > 1 then
+--     return new;
+--   end if;
+--   if tg_op = 'UPDATE' and (
+--     new.customer_id is distinct from old.customer_id
+--     or new.team_id is distinct from old.team_id
+--     or new.slot is distinct from old.slot
+--   ) then
+--     raise exception 'a seat cannot be moved to another customer, team or seat number';
+--   end if;
+--   if tg_op = 'INSERT' or new.user_id is distinct from old.user_id then
+--     if not exists (select 1 from profiles where id = new.user_id and team_id = new.team_id)
+--        and not exists (select 1 from parttime_teams where user_id = new.user_id and team_id = new.team_id) then
+--       raise exception 'the assignee must belong to the seat''s team';
+--     end if;
+--     if tg_op = 'UPDATE'
+--       and (auth.jwt() ->> 'role') is distinct from 'service_role'
+--       and not is_admin() and not is_manager() then
+--       raise exception 'only an admin or manager can reassign a seat';
+--     end if;
+--   end if;
+--   return new;
+-- end;
+-- $$ language plpgsql security definer set search_path = public;
+--
+-- -- changing home team moves only the OLD HOME team's seats
+-- create or replace function trg_profiles_move_seats() returns trigger as $$
+-- declare
+--   s record;
+--   free_slot int;
+-- begin
+--   if new.team_id is null then
+--     delete from customer_assignments where user_id = new.id and team_id = old.team_id;
+--     return null;
+--   end if;
+--   delete from parttime_teams where user_id = new.id and team_id = new.team_id;
+--   for s in select id, customer_id from customer_assignments where user_id = new.id and team_id = old.team_id loop
+--     select min(n) into free_slot
+--     from generate_series(1, 3) as n
+--     where not exists (
+--       select 1 from customer_assignments x
+--       where x.customer_id = s.customer_id and x.team_id = new.team_id and x.slot = n
+--     );
+--     if free_slot is null then
+--       delete from customer_assignments where id = s.id;
+--     else
+--       update customer_assignments set team_id = new.team_id, slot = free_slot where id = s.id;
+--     end if;
+--   end loop;
+--   return null;
+-- end;
+-- $$ language plpgsql security definer set search_path = public;
+--
+-- -- "this person holds a seat on this customer under my team"
+-- create or replace function holds_seat_in_my_team(cid uuid, uid uuid) returns boolean as $$
+--   select exists (
+--     select 1 from customer_assignments
+--     where customer_id = cid and user_id = uid and team_id = my_team_id()
+--   );
+-- $$ language sql security definer stable set search_path = public;
+--
+-- -- additive (permissive) policies: they only widen, existing ones stay
+-- create policy "profiles_select_parttime" on profiles for select using (
+--   exists (select 1 from parttime_teams p where p.user_id = profiles.id and p.team_id = my_team_id())
+-- );
+-- create policy "activities_select_parttime" on activities for select using (
+--   holds_seat_in_my_team(activities.customer_id, activities.user_id)
+-- );
+-- create policy "activities_delete_parttime" on activities for delete using (
+--   is_manager() and holds_seat_in_my_team(activities.customer_id, activities.user_id)
+-- );
+-- create policy "removal_requests_select_parttime" on removal_requests for select using (
+--   holds_seat_in_my_team(removal_requests.customer_id, removal_requests.requested_by)
+-- );
+-- create policy "removal_requests_update_parttime" on removal_requests for update using (
+--   is_manager() and holds_seat_in_my_team(removal_requests.customer_id, removal_requests.requested_by)
+-- );
+-- create policy "assignment_events_select_parttime" on assignment_events for select using (
+--   is_manager() and holds_seat_in_my_team(assignment_events.customer_id, assignment_events.user_id)
+-- );
+-- create policy "stage_events_select_parttime" on stage_events for select using (
+--   is_manager() and holds_seat_in_my_team(stage_events.customer_id, stage_events.user_id)
+-- );
+--
+-- commit;
+--
+-- -- Rollback: drop the *_parttime policies; re-create protect_seat_row and
+-- -- trg_profiles_move_seats from the Phase 3c block; drop function
+-- -- holds_seat_in_my_team(uuid, uuid), trg_parttime_guard() cascade;
+-- -- drop table parttime_teams. Remove part-time seats first.
