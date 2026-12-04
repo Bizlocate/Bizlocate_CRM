@@ -60,7 +60,6 @@ export default function LoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="nurul.izzati@bizlocate.com.my"
             />
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>

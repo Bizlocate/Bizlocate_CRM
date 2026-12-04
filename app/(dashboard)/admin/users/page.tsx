@@ -435,20 +435,25 @@ export default function AdminUsersPage() {
             <div style={{ color: "#6b7280" }}>
               {teamName(u.teamId)}
               {u.role !== "ADMIN" && (
-                <details style={{ fontSize: 12, marginTop: 2 }}>
-                  <summary style={{ cursor: "pointer" }}>
-                    Part-time Sales: {u.parttimeTeamIds.length ? u.parttimeTeamIds.map(teamName).join(", ") : "—"}
+                <details className="pt">
+                  <summary>
+                    <span className="pt-title">Part-time Sales</span>
+                    {u.parttimeTeamIds.length
+                      ? u.parttimeTeamIds.map((id) => <span key={id} className="pt-chip">{teamName(id)}</span>)
+                      : <span className="pt-add">+ Add team</span>}
                   </summary>
-                  {teams.filter((t) => t.id !== u.teamId).map((t) => (
-                    <label key={t.id} style={{ display: "flex", gap: 6, padding: "2px 0" }}>
-                      <input
-                        type="checkbox"
-                        checked={u.parttimeTeamIds.includes(t.id)}
-                        onChange={(e) => setParttimeTeam(u.id, t.id, e.target.checked)}
-                      />
-                      {t.name}
-                    </label>
-                  ))}
+                  <div className="pt-panel">
+                    {teams.filter((t) => t.id !== u.teamId).map((t) => (
+                      <label key={t.id} className="pt-option">
+                        <input
+                          type="checkbox"
+                          checked={u.parttimeTeamIds.includes(t.id)}
+                          onChange={(e) => setParttimeTeam(u.id, t.id, e.target.checked)}
+                        />
+                        {t.name}
+                      </label>
+                    ))}
+                  </div>
                 </details>
               )}
             </div>

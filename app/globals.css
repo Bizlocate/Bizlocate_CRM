@@ -158,3 +158,17 @@ select {
     grid-template-columns: 1fr;
   }
 }
+
+/* User Control: Part-time Sales picker. Expands in place (.card clips popovers). */
+.pt { margin-top: 6px; font-size: 12px; }
+.pt summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; list-style: none; cursor: pointer; }
+.pt summary::-webkit-details-marker { display: none; }
+.pt-title { width: 100%; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .03em; color: #9aa0ab; }
+.pt-chip, .pt-add { border-radius: 999px; padding: 2px 10px; font-weight: 500; }
+.pt-chip { background: #ecedfb; color: #2f379e; }
+.pt-add { border: 1px dashed #c3c6ce; color: #4046c9; }
+.pt summary:hover .pt-add { border-color: #4046c9; background: #f5f5fd; }
+.pt-panel { margin-top: 6px; border: 1px solid #e2e4e9; border-radius: 8px; padding: 4px; background: #fff; }
+.pt-option { display: flex; align-items: flex-start; gap: 8px; padding: 6px 8px; border-radius: 6px; color: #20222b; cursor: pointer; }
+.pt-option:hover { background: #f5f5fd; }
+.pt-option input { margin: 1px 0 0; accent-color: #4046c9; }
