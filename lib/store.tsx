@@ -55,6 +55,38 @@ import {
   User,
 } from "./types";
 
+// ponytail: falls back to A-Z until the sort_order migration is run in Supabase.
+async function selectOrdered(table: string) {
+  const supabase = createClient();
+  const res = await supabase.from(table).select("*").order("sort_order").order("name");
+  return res.error ? await supabase.from(table).select("*").order("name") : res;
+}
+
+export type ReorderTable =
+  | "areas"
+  | "sub_areas"
+  | "business_tag_industries"
+  | "business_tag_categories"
+  | "business_tag_types"
+  | "lead_sources"
+  | "property_types"
+  | "purposes"
+  | "languages"
+  | "firsttime_branch_types"
+  | "races"
+  | "target_races"
+  | "target_types"
+  | "removal_reasons";
+
+// Puts the rows named in ids (a subset, e.g. one category's types) into that order,
+// in the slots they already occupy; every other row stays put.
+export function applyOrder<T extends { id: string }>(rows: T[], ids: string[]): T[] {
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const wanted = new Set(ids);
+  let i = 0;
+  return rows.map((r) => (wanted.has(r.id) ? byId.get(ids[i++])! : r));
+}
+
 function mapTeam(row: { id: string; name: string; manager_id: string | null; auto_assign_enabled?: boolean; auto_assign_resumed_at?: string }): Team {
   return { id: row.id, name: row.name, managerId: row.manager_id, autoAssignEnabled: row.auto_assign_enabled ?? false, autoAssignResumedAt: row.auto_assign_resumed_at ?? "1970-01-01T00:00:00Z" };
 }
@@ -523,6 +555,7 @@ interface Store {
   addStage: (name: string, isDefault: boolean) => void;
   renameStage: (id: string, name: string) => void;
   moveStage: (id: string, direction: -1 | 1) => void;
+  reorderList: (table: ReorderTable, ids: string[]) => void;
   deleteStage: (id: string) => { ok: boolean; error?: string };
   updateStageRequiresAmount: (id: string, requiresAmount: boolean) => void;
   updateStageExcludeFromAutoAssign: (id: string, excluded: boolean) => void;
@@ -640,112 +673,98 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }
 
   async function loadAreas(): Promise<Area[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("areas").select("*").order("name");
+    const { data } = await selectOrdered("areas");
     const mapped = (data ?? []).map(mapArea);
     setAreas(mapped);
     return mapped;
   }
 
   async function loadSubAreas(): Promise<SubArea[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("sub_areas").select("*").order("name");
+    const { data } = await selectOrdered("sub_areas");
     const mapped = (data ?? []).map(mapSubArea);
     setSubAreas(mapped);
     return mapped;
   }
 
   async function loadBusinessTagIndustries(): Promise<BusinessTagIndustry[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("business_tag_industries").select("*").order("name");
+    const { data } = await selectOrdered("business_tag_industries");
     const mapped = (data ?? []).map(mapBusinessTagIndustry);
     setBusinessTagIndustries(mapped);
     return mapped;
   }
 
   async function loadBusinessTagCategories(): Promise<BusinessTagCategory[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("business_tag_categories").select("*").order("name");
+    const { data } = await selectOrdered("business_tag_categories");
     const mapped = (data ?? []).map(mapBusinessTagCategory);
     setBusinessTagCategories(mapped);
     return mapped;
   }
 
   async function loadBusinessTagTypes(): Promise<BusinessTagType[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("business_tag_types").select("*").order("name");
+    const { data } = await selectOrdered("business_tag_types");
     const mapped = (data ?? []).map(mapBusinessTagType);
     setBusinessTagTypes(mapped);
     return mapped;
   }
 
   async function loadLeadSources(): Promise<LeadSource[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("lead_sources").select("*").order("name");
+    const { data } = await selectOrdered("lead_sources");
     const mapped = (data ?? []).map(mapLeadSource);
     setLeadSources(mapped);
     return mapped;
   }
 
   async function loadPropertyTypes(): Promise<PropertyType[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("property_types").select("*").order("name");
+    const { data } = await selectOrdered("property_types");
     const mapped = (data ?? []).map(mapPropertyType);
     setPropertyTypes(mapped);
     return mapped;
   }
 
   async function loadPurposes(): Promise<Purpose[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("purposes").select("*").order("name");
+    const { data } = await selectOrdered("purposes");
     const mapped = (data ?? []).map(mapPurpose);
     setPurposes(mapped);
     return mapped;
   }
 
   async function loadLanguages(): Promise<Language[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("languages").select("*").order("name");
+    const { data } = await selectOrdered("languages");
     const mapped = (data ?? []).map(mapLanguage);
     setLanguages(mapped);
     return mapped;
   }
 
   async function loadFirsttimeBranchTypes(): Promise<FirsttimeBranchType[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("firsttime_branch_types").select("*").order("name");
+    const { data } = await selectOrdered("firsttime_branch_types");
     const mapped = (data ?? []).map(mapFirsttimeBranchType);
     setFirsttimeBranchTypes(mapped);
     return mapped;
   }
 
   async function loadRaces(): Promise<Race[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("races").select("*").order("name");
+    const { data } = await selectOrdered("races");
     const mapped = (data ?? []).map(mapRace);
     setRaces(mapped);
     return mapped;
   }
 
   async function loadTargetRaces(): Promise<TargetRace[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("target_races").select("*").order("name");
+    const { data } = await selectOrdered("target_races");
     const mapped = (data ?? []).map(mapTargetRace);
     setTargetRaces(mapped);
     return mapped;
   }
 
   async function loadTargetTypes(): Promise<TargetType[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("target_types").select("*").order("name");
+    const { data } = await selectOrdered("target_types");
     const mapped = (data ?? []).map(mapTargetType);
     setTargetTypes(mapped);
     return mapped;
   }
 
   async function loadRemovalReasons(): Promise<RemovalReason[]> {
-    const supabase = createClient();
-    const { data } = await supabase.from("removal_reasons").select("*").order("name");
+    const { data } = await selectOrdered("removal_reasons");
     const mapped = (data ?? []).map(mapRemovalReason);
     setRemovalReasons(mapped);
     return mapped;
@@ -1778,6 +1797,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       });
   }
 
+  function reorderList(table: ReorderTable, ids: string[]) {
+    const setters = {
+      areas: setAreas,
+      sub_areas: setSubAreas,
+      business_tag_industries: setBusinessTagIndustries,
+      business_tag_categories: setBusinessTagCategories,
+      business_tag_types: setBusinessTagTypes,
+      lead_sources: setLeadSources,
+      property_types: setPropertyTypes,
+      purposes: setPurposes,
+      languages: setLanguages,
+      firsttime_branch_types: setFirsttimeBranchTypes,
+      races: setRaces,
+      target_races: setTargetRaces,
+      target_types: setTargetTypes,
+      removal_reasons: setRemovalReasons,
+    } as unknown as Record<ReorderTable, (fn: (prev: { id: string }[]) => { id: string }[]) => void>;
+    setters[table]((prev) => applyOrder(prev, ids));
+    const supabase = createClient();
+    ids.forEach((id, i) => supabase.from(table).update({ sort_order: i }).eq("id", id).then(() => {}));
+  }
+
   function moveStage(id: string, direction: -1 | 1) {
     const sorted = [...stages].sort((a, b) => a.order - b.order);
     const idx = sorted.findIndex((s) => s.id === id);
@@ -2755,6 +2796,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     addStage,
     renameStage,
     moveStage,
+    reorderList,
     deleteStage,
     updateStageRequiresAmount,
     updateStageExcludeFromAutoAssign,

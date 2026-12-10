@@ -65,6 +65,7 @@ create table pipeline_stages (
 create table areas (
   id uuid primary key default gen_random_uuid(),
   name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint,
   auto_assign_enabled boolean not null default true,
   auto_assign_resumed_at timestamptz not null default now(),
   last_auto_assigned_user_id uuid references profiles (id) on delete set null
@@ -74,6 +75,7 @@ create table sub_areas (
   id uuid primary key default gen_random_uuid(),
   area_id uuid not null references areas (id) on delete cascade,
   name text not null,
+  sort_order bigint not null default extract(epoch from now())::bigint,
   unique (area_id, name)
 );
 
@@ -85,13 +87,15 @@ create table area_teams (
 
 create table business_tag_industries (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table business_tag_categories (
   id uuid primary key default gen_random_uuid(),
   industry_id uuid not null references business_tag_industries (id) on delete cascade,
   name text not null,
+  sort_order bigint not null default extract(epoch from now())::bigint,
   unique (industry_id, name)
 );
 
@@ -99,47 +103,56 @@ create table business_tag_types (
   id uuid primary key default gen_random_uuid(),
   category_id uuid not null references business_tag_categories (id) on delete cascade,
   name text not null,
+  sort_order bigint not null default extract(epoch from now())::bigint,
   unique (category_id, name)
 );
 
 create table lead_sources (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table property_types (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table purposes (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table languages (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table firsttime_branch_types (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table races (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table target_races (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table target_types (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table mandatory_field_settings (
@@ -149,7 +162,8 @@ create table mandatory_field_settings (
 
 create table removal_reasons (
   id uuid primary key default gen_random_uuid(),
-  name text not null unique
+  name text not null unique,
+  sort_order bigint not null default extract(epoch from now())::bigint
 );
 
 create table customers (
@@ -3350,3 +3364,27 @@ insert into mandatory_field_settings (field_key, required) values
 -- -- trg_profiles_move_seats from the Phase 3c block; drop function
 -- -- holds_seat_in_my_team(uuid, uuid), trg_parttime_guard() cascade;
 -- -- drop table parttime_teams. Remove part-time seats first.
+
+-- ============================================================
+-- Migration: drag-to-reorder for admin lists (Area, Business Tag, Profile
+-- Lists). Each list gets a sort_order; the app loads by sort_order, then name.
+-- Existing rows all get the same value, so they stay A-Z until first drag.
+-- New rows default to "now", so they land at the bottom. Run once in Supabase.
+-- ============================================================
+-- begin;
+-- alter table areas add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table sub_areas add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table business_tag_industries add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table business_tag_categories add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table business_tag_types add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table lead_sources add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table property_types add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table purposes add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table languages add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table firsttime_branch_types add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table races add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table target_races add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table target_types add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- alter table removal_reasons add column if not exists sort_order bigint not null default extract(epoch from now())::bigint;
+-- commit;
+-- -- Rollback: alter table <each table above> drop column sort_order;

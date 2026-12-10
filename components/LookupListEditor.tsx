@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { dragProps, DRAG_HANDLE_STYLE } from "@/lib/dragReorder";
 
 interface LookupItem {
   id: string;
@@ -13,12 +14,14 @@ export default function LookupListEditor({
   onAdd,
   onUpdate,
   onDelete,
+  onReorder,
 }: {
   title: string;
   items: LookupItem[];
   onAdd: (name: string) => void;
   onUpdate: (id: string, name: string) => void;
   onDelete: (id: string) => void;
+  onReorder: (ids: string[]) => void;
 }) {
   const [newName, setNewName] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -68,7 +71,11 @@ export default function LookupListEditor({
       </div>
       {items.length === 0 && <div style={{ padding: 20, fontSize: 13.5, color: "#9aa0ab" }}>No items yet. Add one below.</div>}
       {items.map((item) => (
-        <div key={item.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 20px", borderBottom: "1px solid #eef0f2", fontSize: 13.5 }}>
+        <div
+          key={item.id}
+          {...(editingId === item.id ? {} : dragProps(item.id, items.map((i) => i.id), onReorder))}
+          style={{ display: "flex", alignItems: "center", gap: 14, padding: "12px 20px", borderBottom: "1px solid #eef0f2", fontSize: 13.5 }}>
+          <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
           {editingId === item.id ? (
             <input
               className="field-input"

@@ -3,11 +3,12 @@
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import AdminTabs from "@/components/AdminTabs";
+import { dragProps, DRAG_HANDLE_STYLE } from "@/lib/dragReorder";
 import { CsvPreview } from "@/lib/types";
 import { removeCsvRow } from "@/lib/parseAreaCsv";
 
 export default function AdminAreaPage() {
-  const { areas, subAreas, addArea, updateArea,deleteArea, addSubArea, updateSubArea, deleteSubArea, previewAreaCsv, confirmAreaCsvImport } = useStore();
+  const { areas, subAreas, addArea, updateArea,deleteArea, addSubArea, updateSubArea, deleteSubArea, previewAreaCsv, confirmAreaCsvImport, reorderList } = useStore();
 
   const [showForm, setShowForm] = useState(false);
   const [newAreaName, setNewAreaName] = useState("");
@@ -180,8 +181,12 @@ export default function AdminAreaPage() {
           const expanded = expandedAreaId === a.id;
           return (
             <div key={a.id} style={{ borderBottom: "1px solid #eef0f2" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", padding: "14px 20px", alignItems: "center", fontSize: 13.5 }}>
+              <div
+                {...(editingAreaId === a.id ? {} : dragProps(a.id, areas.map((x) => x.id), (ids) => reorderList("areas", ids)))}
+                style={{ display: "grid", gridTemplateColumns: "2fr 1fr", padding: "14px 20px", alignItems: "center", fontSize: 13.5 }}
+              >
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
                   {editingAreaId === a.id ? (
                     <input className="field-input" style={{ flex: "1 1 200px" }} value={editingAreaName} onChange={(e) => setEditingAreaName(e.target.value)} onBlur={saveEditArea} autoFocus />
                   ) : (
@@ -200,7 +205,12 @@ export default function AdminAreaPage() {
               {expanded && (
                 <div style={{ padding: "0 20px 16px 40px" }}>
                   {rows.map((s) => (
-                    <div key={s.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 0", fontSize: 13 }}>
+                    <div
+                      key={s.id}
+                      {...(editingSubAreaId === s.id ? {} : dragProps(s.id, rows.map((x) => x.id), (ids) => reorderList("sub_areas", ids)))}
+                      style={{ display: "flex", alignItems: "center", gap: 14, padding: "6px 0", fontSize: 13 }}
+                    >
+                      <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
                       {editingSubAreaId === s.id ? (
                         <input className="field-input" style={{ flex: "1 1 240px" }} value={editingSubAreaName} onChange={(e) => setEditingSubAreaName(e.target.value)} onBlur={saveEditSubArea} autoFocus />
                       ) : (

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useStore } from "@/lib/store";
 import AdminTabs from "@/components/AdminTabs";
+import { dragProps, DRAG_HANDLE_STYLE } from "@/lib/dragReorder";
 import { CsvBusinessTagPreview } from "@/lib/types";
 import { removeBusinessTagCsvRow } from "@/lib/parseBusinessTagCsv";
 
@@ -22,6 +23,7 @@ export default function AdminBusinessTagsPage() {
     deleteBusinessTagType,
     previewBusinessTagCsv,
     confirmBusinessTagCsvImport,
+    reorderList,
   } = useStore();
 
   const [showForm, setShowForm] = useState(false);
@@ -224,8 +226,12 @@ export default function AdminBusinessTagsPage() {
           const industryExpanded = expandedIndustryId === ind.id;
           return (
             <div key={ind.id} style={{ borderBottom: "1px solid #eef0f2" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "2.6fr 1fr", padding: "14px 20px", alignItems: "center", fontSize: 13.5 }}>
+              <div
+                {...(editingIndustryId === ind.id ? {} : dragProps(ind.id, businessTagIndustries.map((x) => x.id), (ids) => reorderList("business_tag_industries", ids)))}
+                style={{ display: "grid", gridTemplateColumns: "2.6fr 1fr", padding: "14px 20px", alignItems: "center", fontSize: 13.5 }}
+              >
                 <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+                  <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
                   {editingIndustryId === ind.id ? (
                     <input className="field-input" style={{ flex: "1 1 200px" }} value={editingIndustryName} onChange={(e) => setEditingIndustryName(e.target.value)} onBlur={saveEditIndustry} autoFocus />
                   ) : (
@@ -248,7 +254,11 @@ export default function AdminBusinessTagsPage() {
                     const categoryExpanded = expandedCategoryId === cat.id;
                     return (
                       <div key={cat.id} style={{ borderTop: "1px solid #f2f3f5", padding: "8px 0" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 13 }}>
+                        <div
+                          {...(editingCategoryId === cat.id ? {} : dragProps(cat.id, categories.map((x) => x.id), (ids) => reorderList("business_tag_categories", ids)))}
+                          style={{ display: "flex", alignItems: "center", gap: 14, fontSize: 13 }}
+                        >
+                          <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
                           {editingCategoryId === cat.id ? (
                             <input className="field-input" style={{ flex: "1 1 220px" }} value={editingCategoryName} onChange={(e) => setEditingCategoryName(e.target.value)} onBlur={saveEditCategory} autoFocus />
                           ) : (
@@ -264,7 +274,12 @@ export default function AdminBusinessTagsPage() {
                         {categoryExpanded && (
                           <div style={{ padding: "8px 0 0 26px" }}>
                             {types.map((t) => (
-                              <div key={t.id} style={{ display: "flex", alignItems: "center", gap: 14, padding: "5px 0", fontSize: 12.5 }}>
+                              <div
+                                key={t.id}
+                                {...(editingTypeId === t.id ? {} : dragProps(t.id, types.map((x) => x.id), (ids) => reorderList("business_tag_types", ids)))}
+                                style={{ display: "flex", alignItems: "center", gap: 14, padding: "5px 0", fontSize: 12.5 }}
+                              >
+                                <span style={DRAG_HANDLE_STYLE} title="Drag to reorder">⠿</span>
                                 {editingTypeId === t.id ? (
                                   <input className="field-input" style={{ flex: "1 1 240px" }} value={editingTypeName} onChange={(e) => setEditingTypeName(e.target.value)} onBlur={saveEditType} autoFocus />
                                 ) : (

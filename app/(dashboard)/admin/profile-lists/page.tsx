@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useStore } from "@/lib/store";
+import { useStore, ReorderTable } from "@/lib/store";
 import AdminTabs from "@/components/AdminTabs";
 import LookupListEditor from "@/components/LookupListEditor";
 
@@ -57,20 +57,21 @@ export default function AdminProfileListsPage() {
     addRemovalReason,
     updateRemovalReason,
     deleteRemovalReason,
+    reorderList,
   } = useStore();
 
   const [selected, setSelected] = useState<ListName>("Source");
 
-  const config: Record<ListName, { items: { id: string; name: string }[]; onAdd: (name: string) => void; onUpdate: (id: string, name: string) => void; onDelete: (id: string) => void }> = {
-    Source: { items: leadSources, onAdd: addLeadSource, onUpdate: updateLeadSource, onDelete: deleteLeadSource },
-    "Property Type": { items: propertyTypes, onAdd: addPropertyType, onUpdate: updatePropertyType, onDelete: deletePropertyType },
-    Purpose: { items: purposes, onAdd: addPurpose, onUpdate: updatePurpose, onDelete: deletePurpose },
-    Language: { items: languages, onAdd: addLanguage, onUpdate: updateLanguage, onDelete: deleteLanguage },
-    "Firsttime/Branch": { items: firsttimeBranchTypes, onAdd: addFirsttimeBranchType, onUpdate: updateFirsttimeBranchType, onDelete: deleteFirsttimeBranchType },
-    Race: { items: races, onAdd: addRace, onUpdate: updateRace, onDelete: deleteRace },
-    "Target Race": { items: targetRaces, onAdd: addTargetRace, onUpdate: updateTargetRace, onDelete: deleteTargetRace },
-    "Target Type": { items: targetTypes, onAdd: addTargetType, onUpdate: updateTargetType, onDelete: deleteTargetType },
-    "Removal Reason": { items: removalReasons, onAdd: addRemovalReason, onUpdate: updateRemovalReason, onDelete: deleteRemovalReason },
+  const config: Record<ListName, { items: { id: string; name: string }[]; onAdd: (name: string) => void; onUpdate: (id: string, name: string) => void; onDelete: (id: string) => void; table: ReorderTable }> = {
+    Source: { items: leadSources, onAdd: addLeadSource, onUpdate: updateLeadSource, onDelete: deleteLeadSource, table: "lead_sources" },
+    "Property Type": { items: propertyTypes, onAdd: addPropertyType, onUpdate: updatePropertyType, onDelete: deletePropertyType, table: "property_types" },
+    Purpose: { items: purposes, onAdd: addPurpose, onUpdate: updatePurpose, onDelete: deletePurpose, table: "purposes" },
+    Language: { items: languages, onAdd: addLanguage, onUpdate: updateLanguage, onDelete: deleteLanguage, table: "languages" },
+    "Firsttime/Branch": { items: firsttimeBranchTypes, onAdd: addFirsttimeBranchType, onUpdate: updateFirsttimeBranchType, onDelete: deleteFirsttimeBranchType, table: "firsttime_branch_types" },
+    Race: { items: races, onAdd: addRace, onUpdate: updateRace, onDelete: deleteRace, table: "races" },
+    "Target Race": { items: targetRaces, onAdd: addTargetRace, onUpdate: updateTargetRace, onDelete: deleteTargetRace, table: "target_races" },
+    "Target Type": { items: targetTypes, onAdd: addTargetType, onUpdate: updateTargetType, onDelete: deleteTargetType, table: "target_types" },
+    "Removal Reason": { items: removalReasons, onAdd: addRemovalReason, onUpdate: updateRemovalReason, onDelete: deleteRemovalReason, table: "removal_reasons" },
   };
 
   const active = config[selected];
@@ -99,7 +100,7 @@ export default function AdminProfileListsPage() {
             </div>
           ))}
         </div>
-        <LookupListEditor title={selected} items={active.items} onAdd={active.onAdd} onUpdate={active.onUpdate} onDelete={active.onDelete} />
+        <LookupListEditor title={selected} items={active.items} onAdd={active.onAdd} onUpdate={active.onUpdate} onDelete={active.onDelete} onReorder={(ids) => reorderList(active.table, ids)} />
       </div>
     </div>
   );
